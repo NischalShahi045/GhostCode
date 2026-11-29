@@ -1,0 +1,49 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GHOSTCODE | Python Visualizer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header class="topbar">
+        <h1>GHOST<span>CODE</span></h1>
+        <p>Python Execution Visualizer</p>
+    </header>
+
+    <main class="dashboard">
+
+        <section class="editor panel">
+            <h2>Python Editor</h2>
+
+            <textarea id="codeEditor" spellcheck="false">x = 10
+y = 20
+result = x + y
+print(result)</textarea>
+
+            <div class="actions">
+                <button id="runBtn">▶ Run</button>
+                <button id="stepBtn">Step →</button>
+            </div>
+        </section>
+
+        <section class="variables panel">
+            <h2>Variable Explorer</h2>
+            <div id="variables">
+                <p class="empty">Variables will appear here.</p>
+            </div>
+        </section>
+
+        <section class="output panel">
+            <h2>Output Console</h2>
+            <pre id="output">Waiting for execution...</pre>
+        </section>
+
+    </main>
+
+    <script src="app.js"></script>
+</body>
+</html>

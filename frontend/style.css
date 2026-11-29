@@ -1,0 +1,143 @@
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #080b14;
+    color: #e5e7eb;
+    font-family: "Segoe UI", sans-serif;
+    min-height: 100vh;
+}
+
+.topbar {
+    padding: 22px 40px;
+    background: #0d1220;
+    border-bottom: 1px solid #1e293b;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.topbar h1 {
+    font-size: 26px;
+    letter-spacing: 3px;
+    color: #ffffff;
+}
+
+.topbar h1 span {
+    color: #00e5ff;
+}
+
+.topbar p {
+    color: #94a3b8;
+    font-size: 14px;
+}
+
+.dashboard {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 22px;
+    padding: 30px;
+}
+
+.panel {
+    background: #111827;
+    border: 1px solid #263449;
+    border-radius: 12px;
+    padding: 22px;
+}
+
+.panel h2 {
+    font-size: 17px;
+    margin-bottom: 18px;
+    color: #00e5ff;
+}
+
+.editor {
+    grid-row: span 2;
+}
+
+#codeEditor {
+    width: 100%;
+    height: 390px;
+    resize: vertical;
+    background: #080d18;
+    color: #d1fae5;
+    border: 1px solid #263449;
+    border-radius: 8px;
+    padding: 18px;
+    font-family: Consolas, monospace;
+    font-size: 15px;
+    line-height: 1.8;
+    outline: none;
+}
+
+#codeEditor:focus {
+    border-color: #00e5ff;
+}
+
+.actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 18px;
+}
+
+button {
+    padding: 11px 22px;
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: 0.2s;
+}
+
+#runBtn {
+    background: #00d5e8;
+    color: #061018;
+}
+
+#stepBtn {
+    background: #252b45;
+    color: white;
+}
+
+button:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.15);
+}
+
+#variables {
+    color: #a5b4fc;
+    font-family: Consolas, monospace;
+}
+
+.empty {
+    color: #64748b;
+}
+
+#output {
+    min-height: 120px;
+    color: #86efac;
+    font-family: Consolas, monospace;
+    white-space: pre-wrap;
+}
+
+@media (max-width: 800px) {
+    .dashboard {
+        grid-template-columns: 1fr;
+        padding: 16px;
+    }
+
+    .editor {
+        grid-row: auto;
+    }
+
+    .topbar {
+        padding: 18px;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+}
