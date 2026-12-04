@@ -27,7 +27,35 @@ print(result)</textarea>
             <div class="actions">
                 <button id="runBtn">▶ Run</button>
                 <button id="stepBtn">Step →</button>
+                <button id="resetBtn">↺ Reset</button>
+                <button id="continueBtn" type="button">
+    Continue ▶
+</button>
             </div>
+            <!-- Breakpoint Manager -->
+<div class="breakpoint-tools">
+
+    <h3>Breakpoint Manager</h3>
+
+    <label for="breakpointLines">
+        Pause at line numbers
+    </label>
+
+    <input
+        type="text"
+        id="breakpointLines"
+        placeholder="Example: 2, 4, 7"
+    >
+
+    <button type="button" id="applyBreakpointsBtn">
+        Apply Breakpoints
+    </button>
+
+    <p id="breakpointStatus" class="empty">
+        No breakpoints set.
+    </p>
+
+</div>
         </section>
 
         <section class="variables panel">
@@ -35,15 +63,71 @@ print(result)</textarea>
             <div id="variables">
                 <p class="empty">Variables will appear here.</p>
             </div>
+            <!-- Variable Watchlist -->
+<div class="watch-tools">
+
+    <h3>Variable Watchlist</h3>
+
+    <div class="watch-input-group">
+        <input
+            type="text"
+            id="watchVariableInput"
+            placeholder="Enter variable name"
+        >
+
+        <button type="button" id="addWatchBtn">
+            + Watch
+        </button>
+    </div>
+
+    <div id="watchList">
+        <p class="empty">No variables being watched.</p>
+    </div>
+
+</div>
         </section>
+
+        <section class="history panel">
+    <h2>Variable History</h2>
+
+    <div id="variableHistory">
+        <p class="empty">
+            Variable changes will appear here.
+        </p>
+    </div>
+</section>
 
         <section class="output panel">
-            <h2>Output Console</h2>
-            <pre id="output">Waiting for execution...</pre>
-        </section>
+    <h2>Output Console</h2>
+    <pre id="output">Waiting for execution...</pre>
+</section>
 
+<section class="timeline panel">
+    <h2>Execution Timeline</h2>
+    <div class="replay-controls">
+    <button id="previousBtn">← Previous</button>
+    <span id="replayStatus">Step 0</span>
+    <button id="nextBtn">Next →</button>
+</div>
+<div class="replay-progress">
+    <div id="replayProgressFill"></div>
+</div>
+    <div id="timeline">
+        <p class="empty">Execution events will appear here.</p>
+    </div>
+</section>
+
+<section class="errors panel">
+    <h2>Error Explorer</h2>
+
+    <div id="errorExplorer">
+        <p class="empty">
+            No errors detected.
+        </p>
+    </div>
+</section>
     </main>
 
     <script src="app.js"></script>
-</body>
+</body> 
 </html>

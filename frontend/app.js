@@ -2,139 +2,635 @@
 const codeEditor = document.getElementById("codeEditor");
 const runBtn = document.getElementById("runBtn");
 const stepBtn = document.getElementById("stepBtn");
+const resetBtn = document.getElementById("resetBtn");
+const previousBtn = document.getElementById("previousBtn");
+const nextBtn = document.getElementById("nextBtn");
+const replayStatus = document.getElementById("replayStatus");
+const replayProgressFill = document.getElementById("replayProgressFill");
+const breakpointLinesInput = document.getElementById("breakpointLines");
+const applyBreakpointsBtn = document.getElementById("applyBreakpointsBtn");
+const breakpointStatus = document.getElementById("breakpointStatus");
+const continueBtn = document.getElementById("continueBtn");
+
+
 const variablesPanel = document.getElementById("variables");
 const outputPanel = document.getElementById("output");
+const timelinePanel = document.getElementById("timeline");
+const variableHistoryPanel = document.getElementById("variableHistory");
+const errorExplorerPanel = document.getElementById("errorExplorer");
+const watchVariableInput = document.getElementById("watchVariableInput");
+const addWatchBtn = document.getElementById("addWatchBtn");
+const watchListPanel = document.getElementById("watchList");
+let stepStarted = false;
+let stepSource = "";
+let replaySnapshots = [];
+let replayIndex = 0;
+let breakpoints = [];
+let previousVariableValues = {};
+let watchedVariables = [];
+let latestExecutionResult = null;
 
-let steps = [];
-let currentStep = 0;
-let variables = {};
-let output = [];
 
-// Read and prepare Python code
-function prepareExecution() {
-    const code = codeEditor.value;
+// Send requests to the Python backend
+async function sendRequest(endpoint, code = null, extraData = {}) {
 
-    steps = code
-        .split("\n")
-        .map(line => line.trim())
-        .filter(line => line !== "");
+    const options = {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        }
+    };
 
-    currentStep = 0;
-    variables = {};
-    output = [];
+    if (code !== null) {
+        options.body = JSON.stringify({
+            code,
+            ...extraData
+        });
+    }
 
-    renderVariables();
-    outputPanel.textContent = "Execution started...";
+    const response = await fetch(endpoint, options);
+
+    if (!response.ok) {
+        throw new Error(`Server error: ${response.status}`);
+    }
+
+    return await response.json();
 }
 
-// Execute one supported Python statement
-function executeStep() {
-    if (currentStep >= steps.length) {
-        outputPanel.textContent = output.join("\n") || "Execution completed.";
+function renderResults(result) {
+    latestExecutionResult = result;
+    // Display output
+    outputPanel.textContent = result.output.length
+        ? result.output.join("\n")
+        : "No output yet.";
+
+// Display variables with Python data types
+variablesPanel.innerHTML = "";
+
+const entries = result.variable_details || [];
+
+if (entries.length === 0) {
+    variablesPanel.textContent = "No variables created.";
+} else {
+    entries.forEach(variable => {
+        const item = document.createElement("div");
+        item.className = "variable-item";
+
+        const name = document.createElement("strong");
+        name.className = "variable-name";
+        name.textContent = variable.name;
+
+        const value = document.createElement("span");
+        value.className = "variable-value";
+        value.textContent = String(variable.value);
+
+        const type = document.createElement("span");
+        type.className = "variable-type";
+        type.textContent = variable.type;
+
+        item.appendChild(name);
+        item.appendChild(value);
+        item.appendChild(type);
+
+        variablesPanel.appendChild(item);
+    });
+}
+// Refresh the Variable Watchlist
+renderWatchList(result);
+// Display variable history
+variableHistoryPanel.innerHTML = "";
+
+if (!result.history || result.history.length === 0) {
+    variableHistoryPanel.textContent = "No variable changes yet.";
+} else {
+    const seenVariables = new Set();
+
+    result.history.forEach((change, index) => {
+        const item = document.createElement("div");
+        item.className = "history-event";
+
+        const title = document.createElement("strong");
+        title.textContent = `${change.name} = ${change.value}`;
+
+        const detail = document.createElement("p");
+
+        const action = seenVariables.has(change.name)
+            ? "Updated"
+            : "Created";
+
+        seenVariables.add(change.name);
+
+        detail.textContent = `${action} · Change ${index + 1}`;
+
+        item.appendChild(title);
+        item.appendChild(detail);
+
+        variableHistoryPanel.appendChild(item);
+    });
+}
+    // Display execution timeline
+    timelinePanel.innerHTML = "";
+
+    result.events.forEach(event => {
+        const item = document.createElement("div");
+        item.className = "timeline-event";
+
+        const title = document.createElement("strong");
+        title.textContent = event.event_type
+            .replaceAll("_", " ")
+            .toUpperCase();
+
+        const details = document.createElement("p");
+        details.textContent =
+            `Line ${event.line}: ${JSON.stringify(event.details)}`;
+
+        item.appendChild(title);
+        item.appendChild(details);
+
+        timelinePanel.appendChild(item);
+    });
+
+    if (result.events.length === 0) {
+        timelinePanel.textContent = "No execution events yet.";
+    }
+
+    // Display execution progress
+    if (result.execution) {
+        const progress = document.createElement("p");
+
+        progress.textContent =
+            `Steps: ${result.execution.completed_steps} / ` +
+            `${result.execution.total_steps}`;
+
+        timelinePanel.prepend(progress);
+    }
+
+    // Display errors
+    const errors = result.events.filter(
+        event => event.event_type === "error"
+    );
+
+    errorExplorerPanel.innerHTML = "";
+
+    if (errors.length === 0) {
+        errorExplorerPanel.textContent = "No errors detected.";
+    } else {
+        errors.forEach(error => {
+            const item = document.createElement("div");
+            item.className = "error-event";
+            item.style.cursor = "pointer";
+item.title = "Click to select this line in the editor";
+
+item.addEventListener("click", () => {
+    const lines = codeEditor.value.split("\n");
+    const lineIndex = error.line - 1;
+
+    if (lineIndex < 0 || lineIndex >= lines.length) {
         return;
     }
 
-    const line = steps[currentStep];
+    const start =
+        lines.slice(0, lineIndex).join("\n").length +
+        (lineIndex > 0 ? 1 : 0);
+    const end = start + lines[lineIndex].length;
+
+    codeEditor.focus();
+    codeEditor.setSelectionRange(start, end);
+});
+            
+        
+
+            const title = document.createElement("strong");
+            title.textContent = `Error on line ${error.line}`;
+
+            const detail = document.createElement("p");
+            detail.textContent = error.details.message;
+
+            const suggestion = document.createElement("p");
+            suggestion.className = "error-suggestion";
+const message = error.details.message;
+
+if (message.includes("is not defined")) {
+    suggestion.textContent =
+        "This variable has no value yet. Assign it a value before using it.";
+} else if (message === "Division by zero") {
+    suggestion.textContent =
+        "The number after / is zero. Use a non-zero number.";
+} else if (message.includes("Unsupported") || message.includes("Only ")) {
+    suggestion.textContent =
+        "Try a simple assignment or print(value); this part of Python is not supported yet.";
+} else {
+    suggestion.textContent =
+        "Check this line for a typo or missing symbol.";
+}
+
+            item.appendChild(title);
+            item.appendChild(detail);
+            item.appendChild(suggestion);
+            errorExplorerPanel.appendChild(item);
+        });
+
+        outputPanel.textContent += "\n\nExecution Error:\n" +
+            errors.map(error =>
+                `Line ${error.line}: ${error.details.message}`
+            ).join("\n");
+    }
+}
+
+
+async function runCode() {
+    const code = codeEditor.value;
+
+    outputPanel.textContent = "Executing Python code...";
+    stepStarted = false;
 
     try {
-        if (line.startsWith("print(") && line.endsWith(")")) {
-            const expression = line.slice(6, -1).trim();
+        const result = await sendRequest("/run", code);
+        renderResults(result);
+        // Display breakpoint pause status
+if (result.execution.is_paused) {
+    breakpointStatus.textContent =
+        `Paused at line ${result.execution.breakpoint_line}. Click Step to continue.`;
 
-            const value = Object.hasOwn(variables, expression)
-                ? variables[expression]
-                : Number.isNaN(Number(expression))
-                    ? expression.replace(/^["']|["']$/g, "")
-                    : Number(expression);
+} else if (breakpoints.length > 0) {
+    breakpointStatus.textContent =
+        `Active breakpoints: ${breakpoints.join(", ")}`;
+}
 
-            output.push(value);
-        } else {
-            const match = line.match(/^([a-zA-Z_]\w*)\s*=\s*(.+)$/);
+    } catch (error) {
+        outputPanel.textContent =
+            "Connection Error: " + error.message;
+    }
+}
 
-            if (!match) {
-                throw new Error("Unsupported statement");
-            }
 
-            const name = match[1];
-            const expression = match[2];
+// Execute Python code one statement at a time
+async function stepCode() {
+    const code = codeEditor.value;
 
-            const calculation = expression.match(
-                /^(-?\d+(?:\.\d+)?)\s*([+*/-])\s*(-?\d+(?:\.\d+)?)$/
-            );
+    try {
+        // Prepare a new execution session
+        if (!stepStarted || stepSource !== code) {
+            outputPanel.textContent = "Preparing execution...";
 
-            if (calculation) {
-                const a = Number(calculation[1]);
-                const operator = calculation[2];
-                const b = Number(calculation[3]);
+            const initialResult = await sendRequest("/step/start", code, {
+    breakpoints: breakpoints
+});
 
-                if (operator === "/" && b === 0) {
-                    throw new Error("Division by zero");
-                }
+            stepStarted = true;
+            stepSource = code;
 
-                variables[name] = {
-                    "+": () => a + b,
-                    "-": () => a - b,
-                    "*": () => a * b,
-                    "/": () => a / b
-                }[operator]();
-            } else if (Object.hasOwn(variables, expression)) {
-                variables[name] = variables[expression];
-            } else if (/^-?\d+(?:\.\d+)?$/.test(expression)) {
-                variables[name] = Number(expression);
-            } else {
-                throw new Error("Unsupported expression");
-            }
+            // Store the initial execution state
+            replaySnapshots = [initialResult];
+            replayIndex = 0;
+
+            updateReplayView();
         }
 
-        currentStep++;
-        renderVariables();
+        // Stop if execution has already finished
+        const lastSnapshot = replaySnapshots[replaySnapshots.length - 1];
 
-        outputPanel.textContent = output.join("\n") || "No output yet.";
+        if (lastSnapshot.execution.is_finished) {
+            return;
+        }
 
-        if (currentStep >= steps.length) {
+        // Execute one statement
+        const result = await sendRequest("/step/next");
+
+        // Save the new execution state
+        replaySnapshots.push(result);
+
+        replayIndex = replaySnapshots.length - 1;
+
+        // Display the latest state
+        updateReplayView();
+
+        if (result.execution.is_finished) {
             outputPanel.textContent += "\n\nExecution completed.";
         }
 
     } catch (error) {
-        outputPanel.textContent = "Error: " + error.message;
-        currentStep = steps.length;
+        outputPanel.textContent =
+            "Connection Error: " + error.message;
     }
 }
 
-// Display variables
-function renderVariables() {
-    variablesPanel.innerHTML = "";
+function resetResults() {
+    outputPanel.textContent = "Waiting for execution...";
+    variablesPanel.innerHTML =
+        '<p class="empty">Variables will appear here.</p>';
+    variableHistoryPanel.innerHTML =
+        '<p class="empty">Variable changes will appear here.</p>';
+    timelinePanel.innerHTML =
+        '<p class="empty">Execution events will appear here.</p>';
+    errorExplorerPanel.innerHTML =
+        '<p class="empty">No errors detected.</p>';
 
-    const entries = Object.entries(variables);
+    stepStarted = false;
+    stepSource = "";
+}
+// Reset replay session
+stepStarted = false;
+stepSource = "";
 
-    if (entries.length === 0) {
-        variablesPanel.textContent = "No variables yet.";
+replaySnapshots = [];
+replayIndex = 0;
+
+// Reset replay controls
+replayStatus.textContent = "Step 0";
+
+previousBtn.disabled = true;
+nextBtn.disabled = true;
+updateReplayView();
+// Update the replay display
+function updateReplayView() {
+
+    if (replaySnapshots.length === 0) {
+        replayStatus.textContent = "Step 0";
+
+        replayProgressFill.style.width = "0%";
+
+        previousBtn.disabled = true;
+        nextBtn.disabled = true;
+
         return;
     }
 
-    entries.forEach(([name, value]) => {
-        const item = document.createElement("p");
-        item.textContent = `${name} = ${value}`;
-        variablesPanel.appendChild(item);
+    const currentSnapshot = replaySnapshots[replayIndex];
+
+    renderResults(currentSnapshot);
+
+    const totalSteps = currentSnapshot.execution.total_steps;
+    const completedSteps = currentSnapshot.execution.completed_steps;
+
+    // Calculate replay progress
+    const progress = totalSteps > 0
+        ? (completedSteps / totalSteps) * 100
+        : 0;
+
+    replayProgressFill.style.width = `${progress}%`;
+
+    // Update replay counter
+    replayStatus.textContent =
+        `Step ${completedSteps} / ${totalSteps}`;
+
+    // Update navigation buttons
+    previousBtn.disabled = replayIndex === 0;
+
+    nextBtn.disabled =
+        replayIndex === replaySnapshots.length - 1;
+}
+
+// Move to the previous execution state
+function showPreviousStep() {
+
+    if (replayIndex > 0) {
+        replayIndex--;
+        updateReplayView();
+    }
+}
+
+
+// Move to the next execution state
+function showNextStep() {
+
+    if (replayIndex < replaySnapshots.length - 1) {
+        replayIndex++;
+        updateReplayView();
+    }
+}
+// Apply breakpoints
+function applyBreakpoints() {
+
+    const rawInput = breakpointLinesInput.value.trim();
+
+    // Clear all breakpoints if input is empty
+    if (rawInput === "") {
+        breakpoints = [];
+
+        breakpointStatus.textContent = "No breakpoints set.";
+
+        stepStarted = false;
+        stepSource = "";
+
+        replaySnapshots = [];
+        replayIndex = 0;
+
+        updateReplayView();
+        return;
+    }
+
+    // Split comma-separated line numbers
+    const parts = rawInput.split(",");
+
+    // Validate input
+    const invalidParts = parts.filter(
+        part => !/^\d+$/.test(part.trim())
+    );
+
+    if (invalidParts.length > 0) {
+        breakpointStatus.textContent =
+            "Invalid input. Enter line numbers like 2, 4, 7.";
+        return;
+    }
+
+    const parsedLines = parts.map(Number);
+
+    // Check whether line numbers exist in the editor
+    const totalLines = codeEditor.value.split(/\r?\n/).length;
+
+    const invalidLines = parsedLines.filter(
+        line => line > totalLines
+    );
+
+    if (invalidLines.length > 0) {
+        breakpointStatus.textContent =
+            `Invalid line number. Your code has ${totalLines} lines.`;
+        return;
+    }
+
+    // Remove duplicates and sort line numbers
+    breakpoints = [...new Set(parsedLines)]
+        .sort((a, b) => a - b);
+
+    breakpointStatus.textContent =
+        `Active breakpoints: ${breakpoints.join(", ")}`;
+
+    // Start a fresh execution session
+    stepStarted = false;
+    stepSource = "";
+
+    replaySnapshots = [];
+    replayIndex = 0;
+
+    updateReplayView();
+}
+// Continue Python execution until the next breakpoint
+async function continueCode() {
+    const code = codeEditor.value;
+
+    try {
+        // Prepare a new execution session if necessary
+        if (!stepStarted || stepSource !== code) {
+            outputPanel.textContent = "Preparing execution...";
+
+            const initialResult = await sendRequest(
+                "/step/start",
+                code,
+                { breakpoints: breakpoints }
+            );
+
+            stepStarted = true;
+            stepSource = code;
+
+            replaySnapshots = [initialResult];
+            replayIndex = 0;
+
+            updateReplayView();
+        }
+
+        // Check whether execution has already finished
+        const lastSnapshot =
+            replaySnapshots[replaySnapshots.length - 1];
+
+        if (lastSnapshot.execution.is_finished) {
+            return;
+        }
+
+        // Request continuous execution from the backend
+        const response = await sendRequest("/step/continue");
+
+        // Save every returned execution snapshot
+        if (response.snapshots && response.snapshots.length > 0) {
+            replaySnapshots.push(...response.snapshots);
+
+            replayIndex = replaySnapshots.length - 1;
+
+            updateReplayView();
+        }
+
+        const result = response.result;
+
+        // Display breakpoint status
+        if (result.execution.is_paused) {
+            breakpointStatus.textContent =
+                `Paused at line ${result.execution.breakpoint_line}. Click Step or Continue to continue.`;
+        } else if (result.execution.is_finished) {
+            outputPanel.textContent += "\n\nExecution completed.";
+        }
+
+    } catch (error) {
+        outputPanel.textContent =
+            "Connection Error: " + error.message;
+    }
+}
+// Display watched variables
+function renderWatchList(result = latestExecutionResult) {
+
+    watchListPanel.innerHTML = "";
+
+    if (watchedVariables.length === 0) {
+        watchListPanel.textContent =
+            "No variables being watched.";
+        return;
+    }
+
+    const variables = result?.variables || {};
+
+    const details = result?.variable_details || [];
+
+    watchedVariables.forEach(name => {
+
+        const item = document.createElement("div");
+        item.className = "watch-item";
+
+        const variableName = document.createElement("strong");
+        variableName.textContent = name;
+
+        const value = document.createElement("span");
+
+        const exists = Object.prototype.hasOwnProperty.call(
+            variables,
+            name
+        );
+
+        if (exists) {
+            value.textContent = String(variables[name]);
+
+            const variable = details.find(
+                entry => entry.name === name
+            );
+
+            const type = document.createElement("small");
+            type.textContent = variable
+                ? variable.type
+                : "unknown";
+
+            item.appendChild(type);
+
+        } else {
+            value.textContent = "Not created yet";
+        }
+
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.textContent = "Remove";
+
+        removeBtn.addEventListener("click", () => {
+
+            watchedVariables = watchedVariables.filter(
+                variable => variable !== name
+            );
+
+            renderWatchList(latestExecutionResult);
+        });
+
+        item.appendChild(variableName);
+        item.appendChild(value);
+        item.appendChild(removeBtn);
+
+        watchListPanel.appendChild(item);
     });
 }
 
-// Run all steps
-function runCode() {
-    prepareExecution();
 
-    while (currentStep < steps.length) {
-        executeStep();
+// Add a variable to the Watchlist
+function addWatchedVariable() {
+
+    const name = watchVariableInput.value.trim();
+
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
+        const message = document.createElement("p");
+        message.textContent =
+            "Enter a valid Python variable name.";
+        message.className = "empty";
+
+        watchListPanel.appendChild(message);
+        return;
     }
-}
 
-// Run one step at a time
-function stepCode() {
-    if (currentStep >= steps.length) {
-        prepareExecution();
+    if (watchedVariables.includes(name)) {
+        return;
     }
 
-    executeStep();
-}
+    watchedVariables.push(name);
 
+    watchVariableInput.value = "";
+
+    renderWatchList(latestExecutionResult);
+}
+// Button events
 runBtn.addEventListener("click", runCode);
 stepBtn.addEventListener("click", stepCode);
+resetBtn.addEventListener("click", resetResults);
+previousBtn.addEventListener("click", showPreviousStep);
+nextBtn.addEventListener("click", showNextStep);
+applyBreakpointsBtn.addEventListener("click", applyBreakpoints);
+continueBtn.addEventListener("click", continueCode);
+addWatchBtn.addEventListener("click", addWatchedVariable);
+
+
+// Editing code starts a fresh step session next time
+codeEditor.addEventListener("input", () => {
+    stepStarted = false;
+});
